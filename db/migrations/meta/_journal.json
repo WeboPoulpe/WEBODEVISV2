@@ -428,6 +428,13 @@
       "when": 1795300000000,
       "tag": "0060_material_kits",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1795400000000,
+      "tag": "0061_quote_status_labels_list_prefs",
+      "breakpoints": true
     }
   ]
 }

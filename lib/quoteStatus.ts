@@ -66,8 +66,28 @@ export const QUOTE_STATUS_LABELS: Record<QuoteStatus, string> = {
   refus_traiteur: 'Refus traiteur',
 };
 
-export const quoteStatusLabel = (status?: string | null): string =>
-  QUOTE_STATUS_LABELS[status as QuoteStatus] ?? status ?? '';
+/** Noms de statuts choisis par le compte (Paramètres) : seuls ceux qu'il a renommés. */
+export type QuoteStatusLabels = Partial<Record<QuoteStatus, string>>;
+
+/** Longueur maximale d'un nom de statut personnalisé. */
+export const STATUS_LABEL_MAX = 40;
+
+/** Garde les noms valides d'une valeur lue en base : statut connu, texte non vide, raccourci au besoin. */
+export function sanitizeStatusLabels(raw: unknown): QuoteStatusLabels {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out: QuoteStatusLabels = {};
+  for (const s of QUOTE_STATUSES) {
+    const v = (raw as Record<string, unknown>)[s];
+    if (typeof v !== 'string') continue;
+    const t = v.trim().replace(/\s+/g, ' ').slice(0, STATUS_LABEL_MAX);
+    if (t && t !== QUOTE_STATUS_LABELS[s]) out[s] = t;
+  }
+  return out;
+}
+
+/** Nom affiché d'un statut : celui choisi par le compte, sinon le nom par défaut. */
+export const quoteStatusLabel = (status?: string | null, custom?: QuoteStatusLabels | null): string =>
+  custom?.[status as QuoteStatus] || QUOTE_STATUS_LABELS[status as QuoteStatus] || status || '';
 
 export const isRejected = (status?: string | null): boolean =>
   !!status && (REJECTED_STATUSES as string[]).includes(status);

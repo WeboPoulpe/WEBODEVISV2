@@ -7,7 +7,8 @@ import { ArrowLeft, CalendarDays, ChefHat, FileText, Loader2, MapPin, Pencil, Ro
 import FinanceSheet from '@/components/devis/FinanceSheet';
 import { createClient } from '@/lib/supabase/client';
 import { cn, formatCurrency } from '@/lib/utils';
-import { QUOTE_STATUSES, quoteStatusLabel } from '@/lib/quoteStatus';
+import { QUOTE_STATUSES } from '@/lib/quoteStatus';
+import { useQuoteStatusLabel } from '@/context/AuthContext';
 import Modal from '@/components/ui/Modal';
 import StatusPill from '@/components/ui/StatusPill';
 import { btnGhost, btnPrimary, btnSecondary, cardCls, inputCls, labelCls } from '@/components/ui/kit';
@@ -32,6 +33,7 @@ const QUOTE_SELECT =
 
 export default function EvenementPage() {
   const { id } = useParams<{ id: string }>();
+  const quoteStatusLabel = useQuoteStatusLabel();
   const [quote, setQuote] = useState<EventQuote | null>(null);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<Tab>('checklist');

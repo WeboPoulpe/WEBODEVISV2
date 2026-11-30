@@ -9,10 +9,10 @@ import {
 import { companyIds, companyQuotesFilter } from '@/lib/companyFilter';
 import { createClient } from '@/lib/supabase/client';
 import { useUrlAction } from '@/lib/useUrlAction';
-import { isConfirmed, QUOTE_STATUS_LABELS } from '@/lib/quoteStatus';
+import { isConfirmed } from '@/lib/quoteStatus';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import Sheet, { SheetTabs } from '@/components/ui/Sheet';
-import { useAuth } from '@/context/AuthContext';
+import { useAuth, useQuoteStatusLabel } from '@/context/AuthContext';
 import ContactsEditor from '@/components/clients/ContactsEditor';
 import { listContacts, saveContacts, type ContactDraft } from '@/lib/customerContacts';
 import { cn } from '@/lib/utils';
@@ -103,8 +103,8 @@ function MiniBarChart({ quotes }: { quotes: QuoteSummary[] }) {
 
 // ── Status config ─────────────────────────────────────────────────────────────
 /** Statut d'un devis dans l'historique du client, avec les libellés de la page Devis. */
-const statusOf = (status: string) => ({
-  label: QUOTE_STATUS_LABELS[status as keyof typeof QUOTE_STATUS_LABELS] ?? status,
+const statusOf = (status: string, label: (s: string) => string) => ({
+  label: label(status),
   cls: isConfirmed(status) ? 'bg-sage-100 text-sage' : 'bg-gray-100 text-gray-700',
 });
 
@@ -117,6 +117,7 @@ function CustomerSheet({
   onOpenCustomer: (id: string) => void;
 }) {
   const { user } = useAuth();
+  const statusLabel = useQuoteStatusLabel();
   const { notify } = useFeedback();
   const [tab, setTab] = useState<'infos' | 'notes' | 'historique'>('infos');
   const [quotes, setQuotes] = useState<QuoteSummary[]>([]);
@@ -297,7 +298,7 @@ function CustomerSheet({
               ) : (
                 <div className="space-y-2">
                   {quotes.map((q) => {
-                    const st = statusOf(q.status);
+                    const st = statusOf(q.status, statusLabel);
                     return (
                       <div key={q.id} className="flex items-center gap-3 p-3 border border-gray-100 rounded-xl hover:bg-gray-50 transition-colors">
                         <div className="flex-1 min-w-0">

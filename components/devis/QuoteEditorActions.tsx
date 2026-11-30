@@ -4,8 +4,8 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { CalendarCheck, Copy, Loader2, Send } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
-import { useAuth } from '@/context/AuthContext';
-import { isConfirmed, QUOTE_STATUSES, QUOTE_STATUS_LABELS } from '@/lib/quoteStatus';
+import { useAuth, useQuoteStatusLabel } from '@/context/AuthContext';
+import { isConfirmed, QUOTE_STATUSES } from '@/lib/quoteStatus';
 import { cn } from '@/lib/utils';
 import SendQuoteModal from './SendQuoteModal';
 import DuplicateQuoteModal from './DuplicateQuoteModal';
@@ -25,6 +25,7 @@ const saveOpenDocument = () => new Promise<boolean>((resolve) => {
 
 export default function QuoteEditorActions({ quoteId, itemBase, itemIdle, light }: { quoteId: string; itemBase: string; itemIdle: string; /** Menu clair (téléphone) plutôt que la barre latérale foncée. */ light?: boolean }) {
   const { user, profile } = useAuth();
+  const statusLabel = useQuoteStatusLabel();
   const { notify } = useFeedback();
   const [meta, setMeta] = useState<QuoteMeta | null>(null);
   const [busy, setBusy] = useState<'send' | 'copy' | 'status' | null>(null);
@@ -71,7 +72,7 @@ export default function QuoteEditorActions({ quoteId, itemBase, itemIdle, light 
         <span className={cn('block text-xs mb-1', light ? 'text-gray-500' : 'text-white/50')}>Statut du devis</span>
         <select value={meta.status} onChange={(e) => changeStatus(e.target.value)} disabled={busy === 'status'} aria-label="Statut du devis"
           className={cn('w-full h-10 px-2.5 rounded-xl text-sm focus:outline-none focus:ring-2 [&>option]:text-gray-900', light ? 'bg-white text-gray-900 border border-gray-200 focus:ring-primary/30' : 'bg-white/[0.08] text-white border border-white/10 focus:ring-white/30')}>
-          {QUOTE_STATUSES.map((s) => <option key={s} value={s}>{QUOTE_STATUS_LABELS[s]}</option>)}
+          {QUOTE_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
         </select>
       </label>
       <button onClick={() => saveThenOpen('send')} disabled={!!busy} title="Envoyer au client" className={cn(itemBase, itemIdle, 'w-full')}>

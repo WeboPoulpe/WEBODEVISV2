@@ -3,14 +3,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ArrowLeft, Check as CheckIcon, Loader2, MessageCircle, MessageSquare, Send, X } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
-import { useAuth } from '@/context/AuthContext';
+import { useAuth, useQuoteStatusLabel } from '@/context/AuthContext';
 import { cn } from '@/lib/utils';
 import Modal from '@/components/ui/Modal';
 import SearchField from '@/components/ui/SearchField';
 import DateBlock from '@/components/ui/DateBlock';
 import { btnGhost, btnPrimary, btnSecondary, errorCls, iconBtn, inputCls, labelCls } from '@/components/ui/kit';
 import { Check } from '@/components/evenements/shared';
-import { CONFIRMED_STATUSES, PENDING_STATUSES, quoteStatusLabel } from '@/lib/quoteStatus';
+import { CONFIRMED_STATUSES, PENDING_STATUSES } from '@/lib/quoteStatus';
 import { MISSION_STATUSES, missionMessage, suggestedStaff, whatsappNumber, type MissionStatus } from '@/lib/extras';
 import { inviteToMissions } from '@/server/extras';
 
@@ -118,6 +118,7 @@ export default function MultiAssignModal({ extras, initialSelected, assignments,
   onClose: () => void;
 }) {
   const { profile } = useAuth();
+  const quoteStatusLabel = useQuoteStatusLabel();
   const today = isoDate(new Date());
   const [step, setStep] = useState<Step>('events');
   const [extraIds, setExtraIds] = useState<string[]>(initialSelected);

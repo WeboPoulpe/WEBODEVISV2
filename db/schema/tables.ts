@@ -1030,6 +1030,10 @@ export const profiles = pgTable("profiles", {
 	// Style et police proposés à la création d'un devis (page Styles de devis).
 	default_quote_style: text(),
 	default_quote_font: text(),
+	// Noms de statuts de devis propres au compte ({ statut: nom }) ; absents : les noms par défaut.
+	quote_status_labels: jsonb(),
+	// Affichage de la page Devis retrouvé à la réouverture (lib/quoteListPrefs.ts).
+	quote_list_prefs: jsonb(),
 	default_vat_rate: numeric({ mode: 'number' }).default(20),
 	cgv: text(),
 	siret: text(),

@@ -11,6 +11,7 @@ import DocumentSettings from '@/components/parametres/DocumentSettings';
 import MyDataSection from '@/components/parametres/MyDataSection';
 import TeamSection from '@/components/parametres/TeamSection';
 import RemindersSection from '@/components/parametres/RemindersSection';
+import QuoteStatusNamesSection from '@/components/parametres/QuoteStatusNamesSection';
 import CalendarFeedSection from '@/components/parametres/CalendarFeedSection';
 import AccountingSection from '@/components/parametres/AccountingSection';
 import EmployerSection from '@/components/parametres/EmployerSection';
@@ -556,6 +557,7 @@ export default function ParametresPage() {
         </Link>
       )}
       <WeboSection />
+      <QuoteStatusNamesSection />
       <RemindersSection />
       <CalendarFeedSection locked={isDemoUser(user?.id) ? 'L’abonnement agenda n’est pas disponible dans la démonstration.' : null} />
       <AccountingSection />

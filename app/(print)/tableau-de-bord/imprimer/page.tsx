@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 import { getDashboard } from '@/server/dashboard';
 import { getMyProfile } from '@/server/auth';
 import { BUCKETS, longDate, type TodoKind } from '@/lib/dashboard';
-import { quoteStatusLabel } from '@/lib/quoteStatus';
+import { quoteStatusLabel as defaultStatusLabel, sanitizeStatusLabels } from '@/lib/quoteStatus';
 import PrintToolbar from './PrintToolbar';
 
 // « À faire » imprimable : la liste complète des tâches, avec une case à cocher à la main, les prochains
@@ -38,6 +38,9 @@ export default async function PrintTodoPage() {
   const [data, profile] = await Promise.all([getDashboard(), getMyProfile()]);
   const { summary: s, todo, upcoming, today } = data;
   const company = (profile as { company_name?: string | null } | null)?.company_name || 'Mon entreprise';
+  // Noms de statuts renommés par le compte (Paramètres).
+  const statusNames = sanitizeStatusLabels((profile as { quote_status_labels?: unknown } | null)?.quote_status_labels);
+  const quoteStatusLabel = (st: string) => defaultStatusLabel(st, statusNames);
   const printedAt = new Date().toLocaleString('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'full', timeStyle: 'short' });
   const conversion = s.conversion.total ? Math.round((s.conversion.confirmed / s.conversion.total) * 100) : 0;
   const counts = BUCKETS.map((b) => ({ ...b, n: todo.filter((t) => t.bucket === b.key).length }));

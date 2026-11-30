@@ -3,9 +3,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Check, ChevronRight, Printer, RotateCw } from 'lucide-react';
-import { useAuth } from '@/context/AuthContext';
+import { useAuth, useQuoteStatusLabel } from '@/context/AuthContext';
 import { cn } from '@/lib/utils';
-import { quoteStatusLabel } from '@/lib/quoteStatus';
 import { BUCKETS, type Bucket, type DashboardData, type TodoItem, type UpcomingEvent } from '@/lib/dashboard';
 import type { MarginSummary, MarginTotals } from '@/lib/costing';
 import { getDashboard } from '@/server/dashboard';
@@ -332,6 +331,7 @@ function UpcomingPanel({ data }: { data: DashboardData | null }) {
 }
 
 function UpcomingRow({ ev, today, href }: { ev: UpcomingEvent; today: string; href: string }) {
+  const quoteStatusLabel = useQuoteStatusLabel();
   const ready = ev.missing && ev.missing.length === 0;
   return (
     <li data-event={ev.client}>
@@ -361,6 +361,7 @@ function UpcomingRow({ ev, today, href }: { ev: UpcomingEvent; today: string; hr
 }
 
 function PipelineCard({ data }: { data: DashboardData | null }) {
+  const quoteStatusLabel = useQuoteStatusLabel();
   const steps = data?.summary.pipeline ?? [];
   const max = Math.max(...steps.map((s) => s.count), 1);
   return (

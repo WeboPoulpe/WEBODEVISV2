@@ -18,13 +18,14 @@ import DateBlock from '@/components/ui/DateBlock';
 import StatusPill from '@/components/ui/StatusPill';
 import { btnGhost, btnPrimary, btnSecondary, iconBtn, iconBtnDanger, pill } from '@/components/ui/kit';
 import Sheet, { SheetTabs } from '@/components/ui/Sheet';
-import { useAuth } from '@/context/AuthContext';
+import { useAuth, useQuoteStatusLabel } from '@/context/AuthContext';
 import ImportDevisModal from '@/components/devis/ImportDevisModal';
 import FinanceSheet from '@/components/devis/FinanceSheet';
 import { quoteFormulaRange, quoteTotalTTC } from '@/lib/quoteTotals';
 import { useFormulaGate } from '@/components/devis/FormulaGate';
 import { sanitizeHtml } from '@/lib/sanitize';
-import { PENDING_STATUSES, CONFIRMED_STATUSES, REJECTED_STATUSES, QUOTE_STATUSES, QUOTE_STATUS_LABELS } from '@/lib/quoteStatus';
+import { PENDING_STATUSES, CONFIRMED_STATUSES, REJECTED_STATUSES, QUOTE_STATUSES } from '@/lib/quoteStatus';
+import { quoteYear, recallListPrefs, rememberListPrefs, type QuoteListPrefs } from '@/lib/quoteListPrefs';
 import { QuoteFolder, descendantIds, folderCounts, folderPathLabel } from '@/lib/quoteFolders';
 import FolderBar, { DragItem } from '@/components/devis/FolderBar';
 import TemplateThumb from '@/components/devis/TemplateThumb';
@@ -123,19 +124,20 @@ const EVENT_ICONS: Record<string, React.ElementType> = {
   cocktail: Wine, soirée: Music, soiree: Music, conférence: Briefcase,
   conference: Briefcase, séminaire: Briefcase, seminaire: Briefcase,
 };
-const STATUS_CONFIG: Record<string, { label: string; dot: string; badge: string; column: string; colBorder: string }> = {
-  nouveau:         { label: 'Nouveau',          dot: 'bg-sky-400',     badge: 'bg-sky-50 text-sky-700',         column: 'bg-sky-50/40',     colBorder: 'border-sky-200'     },
-  broch_envoyee:   { label: 'Brochure envoyée', dot: 'bg-slate-400',   badge: 'bg-slate-100 text-slate-600',    column: 'bg-slate-50/40',   colBorder: 'border-slate-200'   },
-  devis_a_faire:   { label: 'Devis à faire',    dot: 'bg-yellow-400',  badge: 'bg-yellow-50 text-yellow-700',   column: 'bg-yellow-50/40',  colBorder: 'border-yellow-200'  },
-  devis_envoye:    { label: 'Devis envoyé',     dot: 'bg-amber-400',   badge: 'bg-amber-50 text-amber-700',     column: 'bg-amber-50/40',   colBorder: 'border-amber-200'   },
-  rdv_deg_a_venir: { label: 'RDV/Dég à venir',  dot: 'bg-violet-400',  badge: 'bg-violet-50 text-violet-700',   column: 'bg-violet-50/40',  colBorder: 'border-violet-200'  },
-  rdv_deg_fait:    { label: 'RDV/Dég fait',     dot: 'bg-primary-400',  badge: 'bg-primary-50 text-primary-700',   column: 'bg-primary-50/40',  colBorder: 'border-primary-200'  },
-  devis_final:     { label: 'Devis final',      dot: 'bg-orange-400',  badge: 'bg-orange-50 text-orange-700',   column: 'bg-orange-50/40',  colBorder: 'border-orange-200'  },
-  valide:          { label: 'Validé',           dot: 'bg-teal-400',    badge: 'bg-teal-50 text-teal-700',       column: 'bg-teal-50/40',    colBorder: 'border-teal-200'    },
-  acompte:         { label: 'Acompte reçu',     dot: 'bg-emerald-400', badge: 'bg-emerald-50 text-emerald-700', column: 'bg-emerald-50/40', colBorder: 'border-emerald-200' },
-  paye:            { label: 'Payé',             dot: 'bg-green-500',   badge: 'bg-green-50 text-green-700',     column: 'bg-green-50/40',   colBorder: 'border-green-200'   },
-  refus_client:    { label: 'Refus client',     dot: 'bg-red-300',     badge: 'bg-red-50 text-red-600',         column: 'bg-red-50/40',     colBorder: 'border-red-200'     },
-  refus_traiteur:  { label: 'Refus traiteur',   dot: 'bg-rose-400',    badge: 'bg-rose-50 text-rose-700',       column: 'bg-rose-50/40',    colBorder: 'border-rose-200'    },
+// Couleurs des statuts ; leurs noms viennent de useQuoteStatusLabel (renommables dans les Paramètres).
+const STATUS_CONFIG: Record<string, { dot: string; badge: string; column: string; colBorder: string }> = {
+  nouveau:         { dot: 'bg-sky-400',     badge: 'bg-sky-50 text-sky-700',         column: 'bg-sky-50/40',     colBorder: 'border-sky-200'     },
+  broch_envoyee:   { dot: 'bg-slate-400',   badge: 'bg-slate-100 text-slate-600',    column: 'bg-slate-50/40',   colBorder: 'border-slate-200'   },
+  devis_a_faire:   { dot: 'bg-yellow-400',  badge: 'bg-yellow-50 text-yellow-700',   column: 'bg-yellow-50/40',  colBorder: 'border-yellow-200'  },
+  devis_envoye:    { dot: 'bg-amber-400',   badge: 'bg-amber-50 text-amber-700',     column: 'bg-amber-50/40',   colBorder: 'border-amber-200'   },
+  rdv_deg_a_venir: { dot: 'bg-violet-400',  badge: 'bg-violet-50 text-violet-700',   column: 'bg-violet-50/40',  colBorder: 'border-violet-200'  },
+  rdv_deg_fait:    { dot: 'bg-primary-400',  badge: 'bg-primary-50 text-primary-700',   column: 'bg-primary-50/40',  colBorder: 'border-primary-200'  },
+  devis_final:     { dot: 'bg-orange-400',  badge: 'bg-orange-50 text-orange-700',   column: 'bg-orange-50/40',  colBorder: 'border-orange-200'  },
+  valide:          { dot: 'bg-teal-400',    badge: 'bg-teal-50 text-teal-700',       column: 'bg-teal-50/40',    colBorder: 'border-teal-200'    },
+  acompte:         { dot: 'bg-emerald-400', badge: 'bg-emerald-50 text-emerald-700', column: 'bg-emerald-50/40', colBorder: 'border-emerald-200' },
+  paye:            { dot: 'bg-green-500',   badge: 'bg-green-50 text-green-700',     column: 'bg-green-50/40',   colBorder: 'border-green-200'   },
+  refus_client:    { dot: 'bg-red-300',     badge: 'bg-red-50 text-red-600',         column: 'bg-red-50/40',     colBorder: 'border-red-200'     },
+  refus_traiteur:  { dot: 'bg-rose-400',    badge: 'bg-rose-50 text-rose-700',       column: 'bg-rose-50/40',    colBorder: 'border-rose-200'    },
 };
 const PIPELINE_ORDER = ['nouveau', 'broch_envoyee', 'devis_a_faire', 'devis_envoye', 'rdv_deg_a_venir', 'rdv_deg_fait', 'devis_final', 'valide', 'acompte', 'paye', 'refus_client', 'refus_traiteur'];
 function getEventIcon(eventType: string): React.ElementType {
@@ -156,10 +158,11 @@ function V1Badge() {
 
 // ── Status badge ──────────────────────────────────────────────────────────────
 function StatusBadge({ status }: { status: string }) {
+  const statusLabel = useQuoteStatusLabel();
   const cfg = STATUS_CONFIG[status] ?? STATUS_CONFIG.devis_a_faire;
   return (
     <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold ${cfg.badge}`}>
-      <span className={`w-1.5 h-1.5 rounded-full ${cfg.dot}`} />{cfg.label}
+      <span className={`w-1.5 h-1.5 rounded-full ${cfg.dot}`} />{statusLabel(status)}
     </span>
   );
 }
@@ -178,6 +181,7 @@ interface ProspectLite {
 
 // ── Prospect mini-card (vue Pipeline) ────────────────────────────────────────
 function ProspectMiniCard({ p, onStatus, onConvert }: { p: ProspectLite; onStatus: (id: string, s: string) => void; onConvert: (id: string) => void }) {
+  const statusLabel = useQuoteStatusLabel();
   return (
     <div className="bg-white border border-gray-200 rounded-xl p-3">
       <div className="flex items-center gap-2 mb-1.5">
@@ -187,7 +191,7 @@ function ProspectMiniCard({ p, onStatus, onConvert }: { p: ProspectLite; onStatu
       <p className="text-xs text-gray-600 truncate">{[p.event_type, p.event_date ? formatDate(p.event_date) : null].filter(Boolean).join(', ') || 'Demande sans détail'}</p>
       <div className="flex items-center gap-1 mt-2">
         <select value={p.status} onChange={(e) => onStatus(p.id, e.target.value)} aria-label="Statut du prospect" className="text-xs border border-gray-200 rounded-lg px-1.5 h-8 flex-1 min-w-0">
-          {PIPELINE_ORDER.map((s) => <option key={s} value={s}>{STATUS_CONFIG[s].label}</option>)}
+          {PIPELINE_ORDER.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
         </select>
         <button onClick={() => onConvert(p.id)} className="text-xs font-semibold text-primary border border-primary/30 rounded-lg px-2 h-8 hover:bg-primary-50">Créer le devis</button>
       </div>
@@ -213,6 +217,7 @@ function DevisSheet({
   /** Avant un changement de statut : formule demandée pour un devis à formules qu'on valide. Faux : on n'y touche pas. */
   beforeStatus: (q: Quote, status: string) => Promise<boolean>; onDelete: (id: string) => void; onDuplicate: (id: string) => void; onProspectLinked: (quoteId: string, prospectId: string) => void; onRenamed: (id: string, name: string | null) => void; folderLabel: string; onMoveFolder: () => void; onBill: () => void;
 }) {
+  const statusLabel = useQuoteStatusLabel();
   const [tab, setTab] = useState<'apercu' | 'suivi' | 'historique'>('apercu');
   const { notify } = useFeedback();
   // Factures du devis (acomptes, solde, avoirs), lues par les actions serveur des factures.
@@ -367,7 +372,7 @@ function DevisSheet({
                 return (
                   <button key={s} onClick={() => handleStatusChange(s)} disabled={savingStatus}
                     className={['px-3 py-1.5 rounded-lg text-xs font-medium transition-colors border', status === s ? `${cfg.badge} border-current` : 'bg-white text-gray-500 border-gray-200 hover:bg-gray-50'].join(' ')}>
-                    {cfg.label}
+                    {statusLabel(s)}
                   </button>
                 );
               })}
@@ -669,6 +674,7 @@ function QuoteRow({ quote, onOpen, onMenu, onDragStart, onDragEnd, dragging, fol
 
 // ── Ligne de prospect (demande pas encore transformée en devis) ───────────────
 function ProspectRow({ p, onStatus, onConvert }: { p: ProspectLite; onStatus: (id: string, s: string) => void; onConvert: (id: string) => void }) {
+  const statusLabel = useQuoteStatusLabel();
   return (
     <li className="flex flex-wrap items-center gap-3 p-3 sm:p-4 bg-white border border-gray-200 rounded-2xl">
       {p.event_date
@@ -682,7 +688,7 @@ function ProspectRow({ p, onStatus, onConvert }: { p: ProspectLite; onStatus: (i
       </div>
       <select value={p.status} onChange={(e) => onStatus(p.id, e.target.value)} aria-label="Statut du prospect"
         className="h-11 px-3 bg-white border border-gray-200 rounded-xl text-sm text-gray-900">
-        {PIPELINE_ORDER.map((s) => <option key={s} value={s}>{STATUS_CONFIG[s].label}</option>)}
+        {PIPELINE_ORDER.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
       </select>
       <button onClick={() => onConvert(p.id)} className={btnSecondary}>Créer le devis</button>
     </li>
@@ -695,6 +701,7 @@ function PipelineView({
 }: {
   quotes: Quote[]; prospects: ProspectLite[]; onStatusChange: (id: string, s: string) => void; beforeStatus: (q: Quote, status: string) => Promise<boolean>; onOpenSheet: (q: Quote) => void; onDuplicate: (id: string) => void; onProspectStatus: (id: string, s: string) => void; onConvertProspect: (id: string) => void; onMove: (q: Quote) => void;
 }) {
+  const statusLabel = useQuoteStatusLabel();
   // useRef for draggingId so async handleDrop always reads the current value
   // (avoids stale closure bug when the React re-render hasn't happened yet on fast drags)
   const draggingIdRef = useRef<string | null>(null);
@@ -744,7 +751,7 @@ function PipelineView({
             <div className="px-3 pt-3 pb-2 border-b border-black/5">
               <div className="flex items-center gap-2">
                 <span className={`w-2 h-2 rounded-full ${cfg.dot}`} />
-                <span className="text-xs font-bold text-gray-700">{cfg.label}</span>
+                <span className="text-xs font-bold text-gray-700">{statusLabel(statusKey)}</span>
                 <span className="text-xs font-medium text-gray-400 bg-white/70 px-1.5 py-0.5 rounded-full">{col.length}</span>
               </div>
               {colTotal > 0 && (
@@ -803,6 +810,7 @@ function PipelineView({
 
 // ── Main page ─────────────────────────────────────────────────────────────────
 export default function DevisPage() {
+  const statusLabel = useQuoteStatusLabel();
   const { user, profile } = useAuth();
   const { confirm, notify } = useFeedback();
   // Comptes de l'entreprise : devis, dossiers et demandes de toute l'équipe.
@@ -819,6 +827,8 @@ export default function DevisPage() {
   const [sendQuote, setSendQuote] = useState<Quote | null>(null);
   const [sort, setSort] = useState<'recent' | 'event' | 'amount' | 'client'>('recent');
   const [view, setView] = useState<ViewMode>('list');
+  // Année d'événement affichée ('' : toutes, 'sans' : sans date).
+  const [year, setYear] = useState('');
   const [sheetQuote, setSheetQuote] = useState<Quote | null>(null);
   const [dupModal, setDupModal] = useState<{ open: boolean; quoteId: string | null; saving: boolean; templateName: string }>({ open: false, quoteId: null, saving: false, templateName: '' });
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -870,6 +880,44 @@ export default function DevisPage() {
     envoyes: () => { setView('list'); setScope('encours'); setStatusFilter('devis_envoye'); },
     confirmes: () => { setView('list'); setScope('confirmes'); setStatusFilter(''); },
   }, !loading);
+
+  // ── Affichage sauvegardé ───────────────────────────────────────────────────
+  // À l'ouverture, la page reprend le volet, le statut, le tri, la vue, le dossier et l'année laissés la dernière fois
+  // (profil, colonne quote_list_prefs). Un lien précis (?dossier=…, action du menu) passe avant.
+  const prefsReady = useRef(false);
+  const lastSavedPrefs = useRef('');
+  useEffect(() => {
+    if (prefsReady.current || !user || !profile) return;
+    const p = recallListPrefs(user.id, profile.quote_list_prefs);
+    lastSavedPrefs.current = JSON.stringify(p);
+    if (!window.location.search) {
+      setScope(p.scope);
+      setStatusFilter(p.status);
+      setSort(p.sort);
+      // Le Pipeline n'existe pas sur téléphone.
+      if (p.view === 'pipeline' && window.matchMedia('(min-width: 768px)').matches) setView('pipeline');
+      setYear(p.year);
+      if (p.folder) {
+        setCurrentFolder(p.folder);
+        window.history.replaceState({}, '', `/devis?dossier=${p.folder}`);
+      }
+    }
+    prefsReady.current = true;
+  }, [user, profile]);
+
+  useEffect(() => {
+    if (!prefsReady.current || !user) return;
+    const prefs: QuoteListPrefs = { scope, status: statusFilter, sort, view, folder: currentFolder, year };
+    const json = JSON.stringify(prefs);
+    rememberListPrefs(user.id, prefs);
+    if (json === lastSavedPrefs.current) return;
+    const t = setTimeout(() => {
+      lastSavedPrefs.current = json;
+      // Pas de message en cas d'échec : l'affichage reste celui choisi, il sera repris au prochain changement.
+      createClient().from('profiles').update({ quote_list_prefs: prefs }).eq('id', user.id).then(() => {}, () => {});
+    }, 800);
+    return () => clearTimeout(t);
+  }, [user, scope, statusFilter, sort, view, currentFolder, year]);
 
   const navigateFolder = useCallback((id: string | null) => {
     setCurrentFolder(id);
@@ -1162,15 +1210,23 @@ export default function DevisPage() {
   /** Devis du dossier ouvert qui correspondent à la recherche (tous statuts). */
   const base = useMemo(() => quotes.filter((q) => {
     if (!inFolderScope(q)) return false;
+    if (year && quoteYear(q.event_date) !== year) return false;
     if (!needle) return true;
     return [q.quote_number, q.internal_name, q.client_name, q.client_first_name, q.client_last_name, q.client_email, q.event_type]
       .filter(Boolean).join(' ').toLowerCase().includes(needle);
-  }), [quotes, inFolderScope, needle]);
+  }), [quotes, inFolderScope, needle, year]);
 
   // Les prospects ne se rangent pas en dossier : ils n'apparaissent qu'à la racine (ou en recherche).
   const scopedProspects = useMemo(() => (currentFolder && !searching ? [] : prospects).filter((p) =>
     !needle || [p.first_name, p.last_name, p.email, p.event_type ?? ''].join(' ').toLowerCase().includes(needle)),
   [prospects, currentFolder, searching, needle]);
+
+  /** Années d'événement présentes dans les devis, plus l'année retenue si elle n'en a plus. */
+  const years = useMemo(() => {
+    const set = new Set(quotes.map((q) => quoteYear(q.event_date)));
+    if (year) set.add(year);
+    return [...set].filter((y) => y !== 'sans').sort().concat(set.has('sans') ? ['sans'] : []);
+  }, [quotes, year]);
 
   const SCOPES: { key: Scope; label: string; statuses: string[] }[] = [
     { key: 'encours', label: 'En cours', statuses: PENDING_STATUSES },
@@ -1247,11 +1303,18 @@ export default function DevisPage() {
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Filtrer par n°, client ou événement" aria-label="Filtrer les devis"
             className={cn(controlCls, 'w-full pl-10')} />
         </div>
+        {years.length > 1 && (
+          <select value={year} onChange={(e) => setYear(e.target.value)} aria-label="Année de l’événement"
+            className={cn(controlCls, 'flex-1 sm:flex-none min-w-0', year && 'border-primary-400 text-primary-800 font-medium')}>
+            <option value="">Toutes les années</option>
+            {years.map((y) => <option key={y} value={y}>{y === 'sans' ? 'Sans date' : `Événements ${y}`}</option>)}
+          </select>
+        )}
         {view === 'list' && scope !== 'prospects' && (
           <>
             <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Statut" className={cn(controlCls, 'flex-1 sm:flex-none min-w-0')}>
               <option value="">Tous les statuts</option>
-              {activeScope.statuses.map((s) => <option key={s} value={s}>{STATUS_CONFIG[s].label}</option>)}
+              {activeScope.statuses.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
             </select>
             <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Tri" className={cn(controlCls, 'flex-1 sm:flex-none min-w-0')}>
               <option value="recent">Plus récents</option>
@@ -1335,7 +1398,7 @@ export default function DevisPage() {
                     <select value="" disabled={bulkBusy} onChange={(e) => bulkSetStatus(selectedQuotes, e.target.value)}
                       aria-label="Changer le statut des devis sélectionnés" className={cn(controlCls, 'basis-full sm:basis-auto min-w-0')}>
                       <option value="">Changer le statut…</option>
-                      {QUOTE_STATUSES.map((s) => <option key={s} value={s}>{QUOTE_STATUS_LABELS[s]}</option>)}
+                      {QUOTE_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>)}
                     </select>
                     <button onClick={() => setBulkMoveOpen(true)} disabled={bulkBusy} className={btnSecondary}>
                       <FolderInput className="h-4 w-4" />Déplacer

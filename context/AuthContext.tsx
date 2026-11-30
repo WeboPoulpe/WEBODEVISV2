@@ -1,10 +1,11 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { SessionProvider, signIn as nextAuthSignIn, signOut as nextAuthSignOut, useSession } from 'next-auth/react';
 import { clearDayView } from '@/lib/offlineStore';
 import { getMyProfile, registerUser } from '@/server/auth';
 import { readStoredOrigin } from '@/lib/origine';
+import { quoteStatusLabel, sanitizeStatusLabels, type QuoteStatusLabels } from '@/lib/quoteStatus';
 
 // ── Profile type (mirrors existing app profiles table) ──────────────────────
 export interface Profile {
@@ -35,6 +36,10 @@ export interface Profile {
   /** Style et police proposés à chaque nouveau devis (page Styles de devis). */
   default_quote_style?: string | null;
   default_quote_font?: string | null;
+  /** Noms de statuts de devis renommés par le compte (Paramètres). */
+  quote_status_labels?: unknown;
+  /** Affichage de la page Devis retrouvé à la réouverture (lib/quoteListPrefs.ts). */
+  quote_list_prefs?: unknown;
 }
 
 export interface AuthUser {
@@ -119,4 +124,16 @@ export function useAuth() {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error('useAuth must be used within AuthProvider');
   return ctx;
+}
+
+/** Noms de statuts de devis du compte (renommés dans les Paramètres), sans fournisseur : les noms par défaut. */
+export function useQuoteStatusLabels(): QuoteStatusLabels {
+  const raw = useContext(AuthContext)?.profile?.quote_status_labels;
+  return useMemo(() => sanitizeStatusLabels(raw), [raw]);
+}
+
+/** Nom affiché d'un statut de devis, avec les noms choisis par le compte. */
+export function useQuoteStatusLabel(): (status?: string | null) => string {
+  const labels = useQuoteStatusLabels();
+  return useCallback((status?: string | null) => quoteStatusLabel(status, labels), [labels]);
 }
