@@ -142,7 +142,7 @@ export default function MobileTabBar({ badges, onHelp }: { badges: Badges; onHel
                 Aide
               </button>
 
-              <button onClick={signOut} className="w-full flex items-center justify-center gap-2 h-12 rounded-2xl border border-gray-200 bg-white text-[15px] font-medium text-gray-700">
+              <button onClick={() => void signOut()} className="w-full flex items-center justify-center gap-2 h-12 rounded-2xl border border-gray-200 bg-white text-[15px] font-medium text-gray-700">
                 <LogOut className="h-5 w-5" strokeWidth={1.8} />
                 Se déconnecter
               </button>

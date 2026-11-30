@@ -35,7 +35,7 @@ export default function MyDataSection({ locked }: { locked: string | null }) {
     }
   };
 
-  const leave = async () => { await signOut(); window.location.assign('/login'); };
+  const leave = () => signOut('/login');
   const field = 'w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary';
 
   return (

@@ -58,7 +58,8 @@ interface AuthContextType {
   actAs: (userId: string | null) => Promise<void>;
   signIn: (email: string, password: string) => Promise<{ error: string | null }>;
   signUp: (email: string, password: string, firstName: string, lastName: string) => Promise<{ error: string | null }>;
-  signOut: () => Promise<void>;
+  /** Ferme la session puis recharge sur `to` (l'accueil par défaut). */
+  signOut: (to?: string) => Promise<void>;
   refreshProfile: () => Promise<void>;
 }
 
@@ -97,10 +98,12 @@ function AuthState({ children }: { children: React.ReactNode }) {
     await update({ actAs: targetId });
   };
 
-  const signOut = async () => {
+  const signOut = async (to = '/') => {
     // La copie hors ligne de « Ma journée » ne doit pas rester lisible par la personne suivante sur cet appareil.
     if (userId) clearDayView(userId);
     await nextAuthSignOut({ redirect: false });
+    // Rechargement complet : plus aucun état de la session précédente ne reste en mémoire.
+    window.location.assign(to);
   };
 
   return (

@@ -36,7 +36,7 @@ export default function AdminShell({ children, role }: { children: React.ReactNo
   useEffect(() => { if (outside) router.replace(SUPPORT_HOME); }, [outside, router]);
   const { signOut } = useAuth();
   const isActive = (item: (typeof NAV)[number]) => (item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`));
-  const leave = async () => { await signOut(); window.location.assign('/login'); };
+  const leave = () => signOut();
 
   return (
     <FeedbackProvider aboveTabBar={false}>

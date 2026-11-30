@@ -152,7 +152,7 @@ export default function Sidebar({ badges }: { badges: Badges }) {
       )}
 
       {/* Compte */}
-      <button onClick={signOut} title="Se déconnecter" aria-label="Se déconnecter" className="sb-rail-only mx-auto mb-1 w-10 h-10 flex items-center justify-center rounded-xl text-white/60 hover:text-white hover:bg-white/10 transition-colors">
+      <button onClick={() => void signOut()} title="Se déconnecter" aria-label="Se déconnecter" className="sb-rail-only mx-auto mb-1 w-10 h-10 flex items-center justify-center rounded-xl text-white/60 hover:text-white hover:bg-white/10 transition-colors">
         <LogOut className="h-[18px] w-[18px]" strokeWidth={1.8} />
       </button>
       {profile && (
@@ -164,7 +164,7 @@ export default function Sidebar({ badges }: { badges: Badges }) {
             <p className="text-sm font-medium text-white truncate leading-tight">{profile.first_name} {profile.last_name}</p>
             <p className="text-xs text-white/50 truncate leading-tight mt-0.5">{profile.company_name || profile.email}</p>
           </div>
-          <button onClick={signOut} title="Se déconnecter" aria-label="Se déconnecter" className="sb-label w-9 h-9 flex items-center justify-center rounded-xl text-white/60 hover:text-white hover:bg-white/10 transition-colors">
+          <button onClick={() => void signOut()} title="Se déconnecter" aria-label="Se déconnecter" className="sb-label w-9 h-9 flex items-center justify-center rounded-xl text-white/60 hover:text-white hover:bg-white/10 transition-colors">
             <LogOut className="h-[18px] w-[18px]" strokeWidth={1.8} />
           </button>
         </div>
