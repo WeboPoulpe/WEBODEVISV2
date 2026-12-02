@@ -212,10 +212,13 @@ export interface StaffRow {
 /**
  * Coût du personnel, calculé exactement comme la page « Heures et paie » (lib/staffCost.ts) : heures faites,
  * sinon heures prévues, × taux de la mission, sinon taux de l'extra ; un forfait (mission, sinon extra) compte tel quel ;
- * missions confirmées ou présentes seulement.
+ * toutes les missions sauf les refusées : un extra prévu mais pas encore confirmé coûte déjà dans la marge
+ * (la paie, elle, ne compte que les missions confirmées ou présentes).
  */
 export function staffCost(rows: readonly StaffRow[]): number {
-  return cents(staffTotals(rows.map((r) => ({ ...r, status: r.status ?? undefined, extraRate: r.extra_rate, extraFlat: r.extra_flat }))).cost);
+  return cents(staffTotals(rows
+    .filter((r) => r.status !== 'refuse')
+    .map((r) => ({ ...r, status: undefined, extraRate: r.extra_rate, extraFlat: r.extra_flat }))).cost);
 }
 
 /** Total des frais annexes du devis (colonne extra_costs). */

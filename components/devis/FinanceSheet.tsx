@@ -31,6 +31,8 @@ interface Staff {
   missions: number;
   /** Missions sans heures ou sans taux : leur coût n'est pas compté. */
   incomplete: number;
+  /** Missions pas encore confirmées (comptées quand même). */
+  pending: number;
 }
 
 const pct = (n: number | null) => (n == null ? '–' : `${String(n).replace('.', ',')} %`);
@@ -46,7 +48,7 @@ export default function FinanceSheet({ open, onClose, quoteId }: Props) {
   const [editValue, setEditValue] = useState<string>('');
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [extraCosts, setExtraCosts] = useState<{ id: string; label: string; amount: number }[]>([]);
-  const [staff, setStaff] = useState<Staff>({ available: false, cost: 0, missions: 0, incomplete: 0 });
+  const [staff, setStaff] = useState<Staff>({ available: false, cost: 0, missions: 0, incomplete: 0, pending: 0 });
 
   useEffect(() => {
     if (!open || !quoteId) return;
@@ -87,7 +89,7 @@ export default function FinanceSheet({ open, onClose, quoteId }: Props) {
         setCatalogIds(ids);
 
         // Colonnes absentes (migration pas encore appliquée) : pas de poste « personnel ».
-        if (missions.error) setStaff({ available: false, cost: 0, missions: 0, incomplete: 0 });
+        if (missions.error) setStaff({ available: false, cost: 0, missions: 0, incomplete: 0, pending: 0 });
         else {
           type Row = { status: string | null; arrival_time: string | null; departure_time: string | null; hours_worked: unknown; hourly_rate: unknown; flat_fee: unknown; extra: { hourly_rate: unknown; flat_fee: unknown } | null };
           const rows: StaffRow[] = ((missions.data ?? []) as Row[]).filter((r) => r.status !== 'refuse').map((r) => ({
@@ -100,6 +102,7 @@ export default function FinanceSheet({ open, onClose, quoteId }: Props) {
             cost: staffCost(rows),
             missions: rows.length,
             incomplete: rows.filter((r) => staffCost([r]) === 0).length,
+            pending: rows.filter((r) => r.status !== 'confirme' && r.status !== 'present').length,
           });
         }
         setLoading(false);
@@ -169,7 +172,10 @@ export default function FinanceSheet({ open, onClose, quoteId }: Props) {
       label: 'Personnel (extras)', amount: result.staffCost,
       hint: staff.missions === 0
         ? 'Aucun extra sur cet événement'
-        : staff.incomplete > 0 ? `${staff.incomplete} extra${staff.incomplete > 1 ? 's' : ''} sans heures, sans taux ni forfait, non compté${staff.incomplete > 1 ? 's' : ''}` : undefined,
+        : [
+          staff.pending > 0 ? `dont ${staff.pending} pas encore confirmé${staff.pending > 1 ? 's' : ''}` : '',
+          staff.incomplete > 0 ? `${staff.incomplete} extra${staff.incomplete > 1 ? 's' : ''} sans heures, sans taux ni forfait, non compté${staff.incomplete > 1 ? 's' : ''}` : '',
+        ].filter(Boolean).join(' · ') || undefined,
     }] : []),
   ];
 

@@ -112,6 +112,14 @@ describe('personnel et totaux', () => {
     ])).toBe(270);
   });
 
+  it('un extra pas encore confirmé compte dans la marge, un refusé non', () => {
+    expect(staffCost([
+      { hours_worked: 5, hourly_rate: 20, status: 'a_solliciter' },
+      { hours_worked: 4, hourly_rate: 10, status: 'confirme' },
+      { hours_worked: 6, hourly_rate: 30, status: 'refuse' },
+    ])).toBe(140);
+  });
+
   it('les devis sans coût sont comptés à part', () => {
     const t = sumMargins([
       { revenueHT: 1000, totalCost: 400, hasCost: true },
