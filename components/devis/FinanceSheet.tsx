@@ -1,14 +1,14 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { X, Loader2, Wallet, Calculator } from 'lucide-react';
+import { X, Loader2, Wallet } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { formatCurrency } from '@/lib/utils';
 import { quoteVatBreakdown, resolveGuestSplit } from '@/lib/quoteTotals';
 import { catalogKey, quoteCost } from '@/lib/costing';
 import { loadCatalogCosts, loadStaffSummary, NO_STAFF, type StaffSummary } from '@/lib/quoteCostData';
 import { quoteLines } from '@/lib/quoteFormulas';
-import { evalAmount } from '@/lib/calcExpression';
+import ExtraCostsEditor, { parseExtraCosts, type ExtraCost } from './ExtraCostsEditor';
 
 // Marge d'un devis : chiffre d'affaires HT, coûts par poste (prestations, frais annexes, personnel), marge brute.
 // Coût d'une ligne : prix de revient de la prestation du catalogue de même nom, sinon celui porté par la ligne.
@@ -38,7 +38,7 @@ export default function FinanceSheet({ open, onClose, quoteId }: Props) {
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [editValue, setEditValue] = useState<string>('');
   const [savingKey, setSavingKey] = useState<string | null>(null);
-  const [extraCosts, setExtraCosts] = useState<{ id: string; label: string; amount: number }[]>([]);
+  const [extraCosts, setExtraCosts] = useState<ExtraCost[]>([]);
   const [staff, setStaff] = useState<Staff>(NO_STAFF);
 
   useEffect(() => {
@@ -59,9 +59,7 @@ export default function FinanceSheet({ open, onClose, quoteId }: Props) {
         setServices(svcs.filter((s) => !s.isPageBreak && s.name));
         setVatRate(data.vat_rate ?? 20);
         setGuests(resolveGuestSplit(data.guest_count, data.guest_count_adults, data.guest_count_children));
-        setExtraCosts(Array.isArray(data.extra_costs)
-          ? (data.extra_costs as { id: string; label: string; amount: number }[])
-          : []);
+        setExtraCosts(parseExtraCosts(data.extra_costs));
 
         const [catalogue, staffSummary] = await Promise.all([loadCatalogCosts(sb), loadStaffSummary(sb, quoteId)]);
         setCostMap(catalogue.costs);
@@ -121,11 +119,6 @@ export default function FinanceSheet({ open, onClose, quoteId }: Props) {
   // TTC au taux de chaque ligne (sinon celui du devis), options comprises comme le CA HT.
   const ca_ttc = quoteVatBreakdown(services.filter((s) => !s.removed), vatRate, guests.adults, guests.children, { includeOptions: true }).ttc;
 
-  const addExtra = () => setExtraCosts((prev) => [...prev, { id: crypto.randomUUID(), label: '', amount: 0 }]);
-  const removeExtra = (id: string) => setExtraCosts((prev) => prev.filter((e) => e.id !== id));
-  const updateExtra = (id: string, key: 'label' | 'amount', value: string | number) => {
-    setExtraCosts((prev) => prev.map((e) => e.id === id ? { ...e, [key]: value } : e));
-  };
 
   const posts: { label: string; amount: number; hint?: string }[] = [
     { label: 'Prestations (matières premières)', amount: result.materialCost },
@@ -297,61 +290,7 @@ export default function FinanceSheet({ open, onClose, quoteId }: Props) {
 
               {/* Frais annexes */}
               <div>
-                <div className="flex items-center justify-between mb-2">
-                  <h3 className="text-sm font-semibold text-gray-900">Frais annexes</h3>
-                  <button onClick={addExtra} className="min-h-10 text-sm text-primary hover:underline font-medium">+ Ajouter</button>
-                </div>
-                <div className="space-y-2">
-                  {extraCosts.length === 0 ? (
-                    <p className="text-sm text-gray-500 italic">Aucun frais annexe. Ajoutez transport, location, frais fixes…</p>
-                  ) : (
-                    extraCosts.map((e) => {
-                      // Calculatrice : le libellé « CAM 200 + 50 + COM 250 » donne son total, à reporter dans le montant.
-                      const computed = evalAmount(e.label);
-                      const differs = computed != null && Math.abs(computed - (Number(e.amount) || 0)) >= 0.005;
-                      return (
-                      <div key={e.id} className="flex items-center gap-2">
-                        <input
-                          value={e.label}
-                          onChange={(ev) => updateExtra(e.id, 'label', ev.target.value)}
-                          placeholder="Ex : transport"
-                          aria-label="Libellé du frais"
-                          className="flex-1 min-w-0 text-sm border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => computed != null && updateExtra(e.id, 'amount', computed)}
-                          disabled={!differs}
-                          title={computed == null
-                            ? 'Calculatrice : tapez le détail dans le libellé (ex : CAM 200 + COM 250), le total se reporte dans le montant'
-                            : differs ? `Reporter le total du libellé : ${formatCurrency(computed)}` : 'Le montant correspond au total du libellé'}
-                          aria-label={computed != null && differs ? `Reporter le total du libellé, ${formatCurrency(computed)}` : 'Calculatrice du libellé'}
-                          data-testid="extra-calc"
-                          className={`flex-shrink-0 inline-flex items-center gap-1 h-10 px-2 rounded-lg text-sm tabular-nums transition-colors ${
-                            differs ? 'text-primary bg-primary-50 hover:bg-primary-100 font-medium' : 'text-gray-300 cursor-default'}`}
-                        >
-                          <Calculator className="h-4 w-4" />
-                          {differs && <span className="hidden sm:inline">= {formatCurrency(computed!)}</span>}
-                        </button>
-                        <input
-                          type="number" min={0} step={0.01}
-                          value={e.amount || ''}
-                          onChange={(ev) => updateExtra(e.id, 'amount', parseFloat(ev.target.value) || 0)}
-                          placeholder="0.00"
-                          aria-label="Montant HT du frais"
-                          className="w-28 text-sm text-right border border-gray-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
-                        />
-                        <button onClick={() => removeExtra(e.id)} className="p-2 text-gray-300 hover:text-danger hover:bg-danger/5 rounded" aria-label="Retirer ce frais">
-                          <X className="h-4 w-4" />
-                        </button>
-                      </div>
-                      );
-                    })
-                  )}
-                </div>
-                {extraCosts.length > 0 && (
-                  <p className="text-sm text-gray-500 mt-2">Calculatrice : écrivez le détail dans le libellé (ex : CAM 200 + COM 250, ou 3 x 15), puis touchez la calculatrice pour reporter le total.</p>
-                )}
+                <ExtraCostsEditor value={extraCosts} onChange={setExtraCosts} />
                 {staff.available && (
                   <p className="text-sm text-gray-500 mt-2">Le personnel est compté d’après les heures des extras, dans l’onglet Extras de l’événement.</p>
                 )}

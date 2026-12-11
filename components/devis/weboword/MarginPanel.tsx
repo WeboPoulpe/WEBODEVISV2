@@ -4,9 +4,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { Loader2, RotateCcw } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { formatCurrency } from '@/lib/utils';
-import { catalogKey, extraCostsTotal, hasCostOverride, quoteCost } from '@/lib/costing';
+import { catalogKey, hasCostOverride, quoteCost } from '@/lib/costing';
 import { loadCatalogCosts, loadStaffSummary, NO_STAFF, type StaffSummary } from '@/lib/quoteCostData';
 import { effectiveLines, type QuoteFormula } from '@/lib/quoteFormulas';
+import ExtraCostsEditor, { type ExtraCost } from '../ExtraCostsEditor';
 
 // Panneau « Marge » du WeboWord : chiffre d'affaires, coûts et marge du devis, avec le détail par prestation.
 // Prix de vente et coût unitaire se modifient ici pour CE devis seulement : le prix va dans la ligne (unitPrice),
@@ -22,6 +23,9 @@ interface Props {
   onServicesChange: (update: (prev: Line[]) => Line[]) => void;
   formulas: QuoteFormula[];
   chosenFormulaId: string | null;
+  /** Frais annexes du devis, tenus par le panneau parent et enregistrés avec « Appliquer ». */
+  extraCosts: ExtraCost[];
+  onExtraCostsChange: (update: (prev: ExtraCost[]) => ExtraCost[]) => void;
   adults: number;
   children: number;
 }
@@ -35,10 +39,9 @@ const parseAmount = (v: string): number | null => {
 };
 const asInput = (n: number | null | undefined) => (n == null ? '' : String(n).replace('.', ','));
 
-export default function MarginPanel({ quoteId, services, onServicesChange, formulas, chosenFormulaId, adults, children }: Props) {
+export default function MarginPanel({ quoteId, services, onServicesChange, formulas, chosenFormulaId, extraCosts, onExtraCostsChange, adults, children }: Props) {
   const [loading, setLoading] = useState(true);
   const [catalog, setCatalog] = useState<Map<string, number>>(new Map());
-  const [extraCosts, setExtraCosts] = useState<unknown>([]);
   const [staff, setStaff] = useState<StaffSummary>(NO_STAFF);
   // Saisie en cours, par ligne et par champ : la valeur n'est reportée dans la ligne qu'en quittant le champ.
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -50,12 +53,10 @@ export default function MarginPanel({ quoteId, services, onServicesChange, formu
     Promise.all([
       loadCatalogCosts(sb),
       loadStaffSummary(sb, quoteId),
-      sb.from('quotes').select('extra_costs').eq('id', quoteId).maybeSingle(),
-    ]).then(([cat, st, q]) => {
+    ]).then(([cat, st]) => {
       if (!alive) return;
       setCatalog(new Map(Object.entries(cat.costs)));
       setStaff(st);
-      setExtraCosts(q.data?.extra_costs ?? []);
       setLoading(false);
     });
     return () => { alive = false; };
@@ -104,7 +105,6 @@ export default function MarginPanel({ quoteId, services, onServicesChange, formu
   }
 
   const fieldCls = 'w-full text-right text-sm tabular-nums px-2 py-1.5 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary';
-  const extras = extraCostsTotal(extraCosts);
 
   return (
     <div className="space-y-4" data-testid="ww-margin-panel">
@@ -128,7 +128,7 @@ export default function MarginPanel({ quoteId, services, onServicesChange, formu
       {/* Coûts hors prestations */}
       <ul className="text-sm border border-gray-200 rounded-xl divide-y divide-gray-100">
         <li className="flex justify-between px-3 py-2"><span className="text-gray-700">Prestations (matières premières)</span><span className="tabular-nums">{formatCurrency(result.materialCost)}</span></li>
-        <li className="flex justify-between px-3 py-2"><span className="text-gray-700">Frais annexes</span><span className="tabular-nums">{formatCurrency(extras)}</span></li>
+        <li className="flex justify-between px-3 py-2"><span className="text-gray-700">Frais annexes</span><span className="tabular-nums">{formatCurrency(result.extraCost)}</span></li>
         {staff.available && (
           <li className="flex justify-between px-3 py-2"><span className="text-gray-700">Personnel (extras)</span><span className="tabular-nums">{formatCurrency(result.staffCost)}</span></li>
         )}
@@ -213,12 +213,17 @@ export default function MarginPanel({ quoteId, services, onServicesChange, formu
         </div>
         <p className="text-sm text-gray-500 mt-2">
           Les prix et coûts saisis ici ne valent que pour ce devis : votre catalogue de prestations ne change pas.
-          Touchez « Appliquer » pour les enregistrer ; le tableau du devis suit les nouveaux prix.
+          Touchez « Appliquer » pour les enregistrer, avec les frais annexes ; le tableau du devis suit les nouveaux prix.
         </p>
         <p className="text-xs text-gray-500 mt-1">
-          Coût = quantité × coût unitaire ; marge = vente − coût. Frais annexes{staff.available ? ' et personnel' : ''} : dans la fiche « Marge » de la liste des devis.
+          Coût = quantité × coût unitaire ; marge = vente − coût.
         </p>
       </div>
+
+      <ExtraCostsEditor value={extraCosts} onChange={onExtraCostsChange} />
+      {staff.available && (
+        <p className="text-sm text-gray-500 -mt-2">Le personnel est compté d’après les heures des extras, dans l’onglet Extras de l’événement.</p>
+      )}
     </div>
   );
 }

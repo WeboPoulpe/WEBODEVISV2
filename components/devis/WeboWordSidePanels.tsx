@@ -7,6 +7,7 @@ import {
   Save, Printer, Download, GripVertical, LayoutTemplate, Wallet,
 } from 'lucide-react';
 import MarginPanel from './weboword/MarginPanel';
+import { parseExtraCosts, type ExtraCost } from './ExtraCostsEditor';
 import { PhotoBuilder } from './weboword/PhotoBuilder';
 import { DEFAULT_TRANSFORM } from './weboword/weboword.types';
 import type { CoverPageConfig, PhotosPageConfig } from './weboword/weboword.types';
@@ -109,6 +110,8 @@ export default function WeboWordSidePanels({ quoteId, activePanel, onClose, onAp
   const ownStyles = accountStylesFor(companyIdOf(authProfile));
   const [language, setLanguage] = useState<'fr' | 'en'>('fr');
   const [services, setServices] = useState<Service[]>([]);
+  // Frais annexes (panneau Marge) : null tant qu'ils ne sont pas lus, pour ne jamais écraser ceux de la base.
+  const [extraCosts, setExtraCosts] = useState<ExtraCost[] | null>(null);
   // Formules au choix du client (colonnes de la migration 0031 : sans elles, la section n'est pas proposée).
   const [formulas, setFormulas] = useState<QuoteFormula[]>([]);
   const [formulasSupported, setFormulasSupported] = useState(false);
@@ -231,7 +234,7 @@ export default function WeboWordSidePanels({ quoteId, activePanel, onClose, onAp
     setLoading(true);
     Promise.all([
       supabase.from('quotes')
-        .select('client_name, client_email, client_phone, client_address, event_type, event_date, event_location, guest_count, guest_count_adults, guest_count_children, services, remarks, vat_rate, hide_price, template, language, customer_id, client_type, client_siret, contact_person_name, recipient_contact_id, recipient_contact_role, recipient_contact_email, recipient_contact_phone')
+        .select('client_name, client_email, client_phone, client_address, event_type, event_date, event_location, guest_count, guest_count_adults, guest_count_children, services, remarks, vat_rate, hide_price, template, language, customer_id, client_type, client_siret, contact_person_name, recipient_contact_id, recipient_contact_role, recipient_contact_email, recipient_contact_phone, extra_costs')
         .eq('id', quoteId).single(),
       // Lues à part : une erreur ici veut dire que la migration 0031 n'est pas appliquée (pas de formules).
       supabase.from('quotes').select('formulas, chosen_formula_id').eq('id', quoteId).maybeSingle(),
@@ -296,6 +299,7 @@ export default function WeboWordSidePanels({ quoteId, activePanel, onClose, onAp
           initialLanguage.current = loadedLanguage;
           initialTemplate.current = loadedTemplate;
           setServices(loadedServices);
+          setExtraCosts(parseExtraCosts(data.extra_costs));
 
           initialFinancials.current = JSON.stringify({
             services: loadedServices, guestCount: loadedGuestCount, guestAdults: loadedGuestAdults,
@@ -585,6 +589,8 @@ export default function WeboWordSidePanels({ quoteId, activePanel, onClose, onAp
       template,
       language,
       services,
+      // Frais annexes modifiés dans le panneau Marge (lus au chargement : sinon la base garde les siens).
+      ...(extraCosts ? { extra_costs: extraCosts } : {}),
       // Formules : seulement quand la base les connaît (migration 0031). Une formule retenue puis supprimée ne l'est plus.
       ...(formulasSupported ? { formulas: formulas.length ? parseFormulas(formulas) : null, ...(keptChoice !== currentChoice ? { chosen_formula_id: keptChoice } : {}) } : {}),
     };
@@ -1085,6 +1091,8 @@ export default function WeboWordSidePanels({ quoteId, activePanel, onClose, onAp
                   onServicesChange={setServices}
                   formulas={formulas}
                   chosenFormulaId={chosenFormulaId}
+                  extraCosts={extraCosts ?? []}
+                  onExtraCostsChange={(update) => setExtraCosts((prev) => update(prev ?? []))}
                   adults={guestSplit.adults}
                   children={guestSplit.children}
                 />
