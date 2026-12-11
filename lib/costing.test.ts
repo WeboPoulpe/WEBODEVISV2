@@ -84,6 +84,21 @@ describe('marge d’un devis', () => {
     expect(q.lines.map((l) => l.source)).toEqual(['catalogue', 'ligne', null]);
   });
 
+  it('un coût saisi pour ce devis passe avant le catalogue, 0 compris', () => {
+    const q = quoteCost({
+      services: [
+        { name: 'Menu mariage', quantity: 50, unitPrice: 45, costOverride: 10 },
+        { name: 'Champagne', quantity: 20, unitPrice: 30, costPrice: 9, costOverride: 0 },
+        { name: 'Menu mariage', quantity: 10, unitPrice: 45, costOverride: '' },
+      ],
+      catalog,
+    });
+    expect(q.lines.map((l) => [l.source, l.unitCost, l.cost])).toEqual([
+      ['devis', 10, 500], ['devis', 0, 0], ['catalogue', 12, 120],
+    ]);
+    expect(q.materialCost).toBe(620);
+  });
+
   it('les options comptent sur demande', () => {
     expect(quoteCost({ services, catalog, includeOptions: true }).revenueHT).toBe(3050);
   });

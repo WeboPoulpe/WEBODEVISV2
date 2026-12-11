@@ -190,6 +190,14 @@ export interface CostedQuoteLine {
   /** Coût unitaire porté par la ligne elle-même, s'il existe. */
   costPrice?: number | string | null;
   cost_price?: number | string | null;
+  /** Coût unitaire saisi pour ce devis seulement (WeboWord) : il passe avant celui du catalogue. */
+  costOverride?: number | string | null;
+}
+
+/** La ligne a un coût propre à ce devis (0 compris : « ne me coûte rien »). */
+export function hasCostOverride(line: object | null | undefined): boolean {
+  const v = (line as { costOverride?: unknown } | null | undefined)?.costOverride;
+  return v != null && v !== '' && Number.isFinite(Number(typeof v === 'string' ? v.replace(',', '.') : v));
 }
 
 export interface StaffRow {
@@ -237,8 +245,8 @@ export interface QuoteCostLine {
   /** Coût unitaire retenu (null : inconnu). */
   unitCost: number | null;
   cost: number;
-  /** D'où vient le coût : la prestation du catalogue, la ligne elle-même, ou rien. */
-  source: 'catalogue' | 'ligne' | null;
+  /** D'où vient le coût : saisi pour ce devis, la prestation du catalogue, la ligne elle-même, ou rien. */
+  source: 'devis' | 'catalogue' | 'ligne' | null;
 }
 
 export interface QuoteCost {
@@ -255,7 +263,8 @@ export interface QuoteCost {
 
 /**
  * Marge d'un devis : CA HT − (coût des lignes + frais annexes + personnel).
- * Coût d'une ligne : prix de revient de la prestation du catalogue de même nom, sinon celui porté par la ligne.
+ * Coût d'une ligne : celui saisi pour ce devis (costOverride), sinon le prix de revient de la prestation du
+ * catalogue de même nom, sinon celui porté par la ligne.
  * Les lignes offertes coûtent quand même ; les options ne comptent que si `includeOptions`.
  */
 export function quoteCost(input: {
@@ -278,11 +287,14 @@ export function quoteCost(input: {
     const sale = s.isFree ? 0 : lineTotalHT({ quantity, unitPrice: num(s.unitPrice), childUnitPrice: s.childUnitPrice }, adults, children);
     const fromCatalog = catalog.get(catalogKey(s.name));
     const own = num(s.costPrice ?? s.cost_price);
-    const unitCost = fromCatalog && fromCatalog > 0 ? fromCatalog : own > 0 ? own : null;
+    const override = hasCostOverride(s) ? Math.max(0, num(s.costOverride)) : null;
+    const source: QuoteCostLine['source'] = override != null ? 'devis'
+      : fromCatalog && fromCatalog > 0 ? 'catalogue' : own > 0 ? 'ligne' : null;
+    const unitCost = source === 'devis' ? override : source === 'catalogue' ? fromCatalog! : source === 'ligne' ? own : null;
     lines.push({
       name: s.name, quantity, unitPrice: num(s.unitPrice), isFree: !!s.isFree, isOption: !!s.isOption,
       sale, unitCost, cost: unitCost == null ? 0 : cents(quantity * unitCost),
-      source: fromCatalog && fromCatalog > 0 ? 'catalogue' : own > 0 ? 'ligne' : null,
+      source,
     });
   }
   const revenueHT = cents(lines.reduce((s, l) => s + l.sale, 0));

@@ -145,6 +145,7 @@ export function useNavBadges(): Badges {
 export const WEBO_PANELS: { key: string; label: string }[] = [
   { key: 'client', label: 'Client' },
   { key: 'services', label: 'Prestations' },
+  { key: 'marge', label: 'Marge' },
   { key: 'event', label: 'Événement' },
   { key: 'style', label: 'Style' },
   { key: 'cover', label: 'Page de garde' },

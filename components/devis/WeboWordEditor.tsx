@@ -33,7 +33,7 @@ import { PageSheets } from './weboword/PageSheets';
 import { DishLayoutButtons } from './weboword/DishLayoutButtons';
 import { CgvDuplicateBanner } from './weboword/CgvDuplicateBanner';
 
-type PanelKey = 'client' | 'services' | 'event' | 'style' | 'images' | 'cover' | 'photos';
+type PanelKey = 'client' | 'services' | 'marge' | 'event' | 'style' | 'images' | 'cover' | 'photos';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 interface Props {
@@ -290,7 +290,7 @@ export default function WeboWordEditor({ quoteId, initialHtml, clientName, onBac
       const p = new URLSearchParams(window.location.search).get('panel');
       if (p === lastUrlPanel) return; // URL inchangée → ne pas contrarier l'état local
       lastUrlPanel = p;
-      if (p === 'client' || p === 'services' || p === 'event' || p === 'style' || p === 'images' || p === 'cover' || p === 'photos') {
+      if (p === 'client' || p === 'services' || p === 'marge' || p === 'event' || p === 'style' || p === 'images' || p === 'cover' || p === 'photos') {
         setActivePanel(p);
       } else {
         setActivePanel(null);

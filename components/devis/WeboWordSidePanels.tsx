@@ -4,8 +4,9 @@ import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import {
   User, Package, Calendar, Palette, Image as ImageIcon,
   X, Search, Loader2, Check, Plus, Trash2, Wand2, ChevronLeft,
-  Save, Printer, Download, GripVertical, LayoutTemplate,
+  Save, Printer, Download, GripVertical, LayoutTemplate, Wallet,
 } from 'lucide-react';
+import MarginPanel from './weboword/MarginPanel';
 import { PhotoBuilder } from './weboword/PhotoBuilder';
 import { DEFAULT_TRANSFORM } from './weboword/weboword.types';
 import type { CoverPageConfig, PhotosPageConfig } from './weboword/weboword.types';
@@ -30,7 +31,7 @@ import { useFeedback } from '@/components/ui/Feedback';
 import { useWallet } from '@/components/webo/WalletContext';
 import { countFiches, fallbackMessage, runSummary, translateFiches, type Fiche, type TranslationMode, type TranslationRun } from '@/lib/weboTranslateClient';
 
-type PanelKey = 'client' | 'services' | 'event' | 'style' | 'images' | 'cover' | 'photos';
+type PanelKey = 'client' | 'services' | 'marge' | 'event' | 'style' | 'images' | 'cover' | 'photos';
 
 interface Props {
   quoteId: string;
@@ -736,12 +737,14 @@ export default function WeboWordSidePanels({ quoteId, activePanel, onClose, onAp
       <div className="fixed inset-0 z-40 bg-black/20 print:hidden" style={{ left: 'var(--shell-left)' }} onClick={onClose} />
 
       {/* Panel — positioned right after the app sidebar */}
-      <div className="fixed top-0 bottom-0 w-full max-w-[380px] md:w-80 bg-white shadow-2xl z-50 flex flex-col animate-in slide-in-from-left duration-200 print:hidden" style={{ left: 'var(--shell-left)' }}>
+      <div className={cn('fixed top-0 bottom-0 w-full bg-white shadow-2xl z-50 flex flex-col animate-in slide-in-from-left duration-200 print:hidden',
+        activePanel === 'marge' ? 'max-w-[560px] md:w-[540px]' : 'max-w-[380px] md:w-80')} style={{ left: 'var(--shell-left)' }}>
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
           <div className="flex items-center gap-2">
             {activePanel === 'client' && <><User className="h-4 w-4 text-primary" /><h2 className="font-semibold text-gray-900 text-sm">Client</h2></>}
             {activePanel === 'services' && <><Package className="h-4 w-4 text-primary" /><h2 className="font-semibold text-gray-900 text-sm">Prestations</h2></>}
+            {activePanel === 'marge' && <><Wallet className="h-4 w-4 text-primary" /><h2 className="font-semibold text-gray-900 text-sm">Marge du devis</h2></>}
             {activePanel === 'event' && <><Calendar className="h-4 w-4 text-primary" /><h2 className="font-semibold text-gray-900 text-sm">Événement & Options</h2></>}
             {activePanel === 'style' && <><Palette className="h-4 w-4 text-primary" /><h2 className="font-semibold text-gray-900 text-sm">Style</h2></>}
             {activePanel === 'images' && <><ImageIcon className="h-4 w-4 text-primary" /><h2 className="font-semibold text-gray-900 text-sm">Images</h2></>}
@@ -1072,6 +1075,19 @@ export default function WeboWordSidePanels({ quoteId, activePanel, onClose, onAp
                     />
                   )}
                 </>
+              )}
+
+              {/* MARGE : coûts et prix propres à ce devis */}
+              {activePanel === 'marge' && (
+                <MarginPanel
+                  quoteId={quoteId}
+                  services={services}
+                  onServicesChange={setServices}
+                  formulas={formulas}
+                  chosenFormulaId={chosenFormulaId}
+                  adults={guestSplit.adults}
+                  children={guestSplit.children}
+                />
               )}
 
               {/* EVENT PANEL */}
@@ -1427,6 +1443,7 @@ export function SidePanelIcons({ activePanel, onSelect }: { activePanel: PanelKe
   const items: { key: PanelKey; icon: typeof User; label: string }[] = [
     { key: 'client', icon: User, label: 'Client' },
     { key: 'services', icon: Package, label: 'Prestations' },
+    { key: 'marge', icon: Wallet, label: 'Marge' },
     { key: 'event', icon: Calendar, label: 'Événement' },
     { key: 'style', icon: Palette, label: 'Style' },
     { key: 'images', icon: ImageIcon, label: 'Images' },

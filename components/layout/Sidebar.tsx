@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   ArrowLeft, ChevronRight, Download, LogOut, Printer, Save,
-  User, Package, Calendar as CalendarIcon, Palette, Image as ImageIcon, LayoutTemplate,
+  User, Package, Calendar as CalendarIcon, Palette, Image as ImageIcon, LayoutTemplate, Wallet,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import Wordmark from '@/components/brand/Wordmark';
@@ -15,7 +15,7 @@ import QuoteEditorActions from '@/components/devis/QuoteEditorActions';
 import { useSidebarMega } from './SidebarMega';
 
 const PANEL_ICONS: Record<string, React.ElementType> = {
-  client: User, services: Package, event: CalendarIcon, style: Palette, images: ImageIcon, cover: LayoutTemplate, photos: ImageIcon,
+  client: User, services: Package, marge: Wallet, event: CalendarIcon, style: Palette, images: ImageIcon, cover: LayoutTemplate, photos: ImageIcon,
 };
 
 const itemBase = 'relative flex items-center gap-3 h-10 px-3 rounded-xl text-sm font-medium transition-colors';

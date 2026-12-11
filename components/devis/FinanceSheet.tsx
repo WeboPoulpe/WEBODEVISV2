@@ -5,7 +5,8 @@ import { X, Loader2, Wallet, Calculator } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { formatCurrency } from '@/lib/utils';
 import { quoteVatBreakdown, resolveGuestSplit } from '@/lib/quoteTotals';
-import { catalogKey, quoteCost, staffCost, type StaffRow } from '@/lib/costing';
+import { catalogKey, quoteCost } from '@/lib/costing';
+import { loadCatalogCosts, loadStaffSummary, NO_STAFF, type StaffSummary } from '@/lib/quoteCostData';
 import { quoteLines } from '@/lib/quoteFormulas';
 import { evalAmount } from '@/lib/calcExpression';
 
@@ -23,17 +24,7 @@ interface Props {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 interface Service { name: string; quantity: number; unitPrice: number; isFree?: boolean; isOption?: boolean; removed?: boolean; isPageBreak?: boolean; [key: string]: any; }
 
-interface Staff {
-  /** Les colonnes existent en base. */
-  available: boolean;
-  cost: number;
-  /** Extras de l'événement (missions non refusées). */
-  missions: number;
-  /** Missions sans heures ou sans taux : leur coût n'est pas compté. */
-  incomplete: number;
-  /** Missions pas encore confirmées (comptées quand même). */
-  pending: number;
-}
+type Staff = StaffSummary;
 
 const pct = (n: number | null) => (n == null ? '–' : `${String(n).replace('.', ',')} %`);
 
@@ -48,7 +39,7 @@ export default function FinanceSheet({ open, onClose, quoteId }: Props) {
   const [editValue, setEditValue] = useState<string>('');
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [extraCosts, setExtraCosts] = useState<{ id: string; label: string; amount: number }[]>([]);
-  const [staff, setStaff] = useState<Staff>({ available: false, cost: 0, missions: 0, incomplete: 0, pending: 0 });
+  const [staff, setStaff] = useState<Staff>(NO_STAFF);
 
   useEffect(() => {
     if (!open || !quoteId) return;
@@ -72,39 +63,10 @@ export default function FinanceSheet({ open, onClose, quoteId }: Props) {
           ? (data.extra_costs as { id: string; label: string; amount: number }[])
           : []);
 
-        const [{ data: prestations }, missions] = await Promise.all([
-          sb.from('prestations').select('id, name, cost_price'),
-          sb.from('event_extras').select('status, arrival_time, departure_time, hours_worked, hourly_rate, flat_fee, extra:extras(hourly_rate, flat_fee)').eq('quote_id', quoteId),
-        ]);
-        const map: Record<string, number> = {};
-        const ids: Record<string, string> = {};
-        (prestations || []).forEach((p: { id: string; name: string; cost_price: number | string | null }) => {
-          const key = catalogKey(p.name);
-          if (key) {
-            map[key] = Number(p.cost_price ?? 0) || 0;
-            ids[key] = p.id;
-          }
-        });
-        setCostMap(map);
-        setCatalogIds(ids);
-
-        // Colonnes absentes (migration pas encore appliquée) : pas de poste « personnel ».
-        if (missions.error) setStaff({ available: false, cost: 0, missions: 0, incomplete: 0, pending: 0 });
-        else {
-          type Row = { status: string | null; arrival_time: string | null; departure_time: string | null; hours_worked: unknown; hourly_rate: unknown; flat_fee: unknown; extra: { hourly_rate: unknown; flat_fee: unknown } | null };
-          const rows: StaffRow[] = ((missions.data ?? []) as Row[]).filter((r) => r.status !== 'refuse').map((r) => ({
-            status: r.status, arrival_time: r.arrival_time, departure_time: r.departure_time, hours_worked: r.hours_worked as StaffRow['hours_worked'],
-            hourly_rate: r.hourly_rate as StaffRow['hourly_rate'], extra_rate: (r.extra?.hourly_rate ?? null) as StaffRow['extra_rate'],
-            flat_fee: r.flat_fee as StaffRow['flat_fee'], extra_flat: (r.extra?.flat_fee ?? null) as StaffRow['extra_flat'],
-          }));
-          setStaff({
-            available: true,
-            cost: staffCost(rows),
-            missions: rows.length,
-            incomplete: rows.filter((r) => staffCost([r]) === 0).length,
-            pending: rows.filter((r) => r.status !== 'confirme' && r.status !== 'present').length,
-          });
-        }
+        const [catalogue, staffSummary] = await Promise.all([loadCatalogCosts(sb), loadStaffSummary(sb, quoteId)]);
+        setCostMap(catalogue.costs);
+        setCatalogIds(catalogue.ids);
+        setStaff(staffSummary);
         setLoading(false);
       });
   }, [open, quoteId]);
@@ -269,7 +231,9 @@ export default function FinanceSheet({ open, onClose, quoteId }: Props) {
                       const hasCost = line.unitCost != null;
                       const lm = line.sale - line.cost;
                       const lp = line.sale > 0 ? (lm / line.sale) * 100 : 0;
-                      const inCatalog = isInCatalog(line.name);
+                      // Coût saisi pour ce devis dans le WeboWord : il prime, le catalogue n'est pas modifié d'ici.
+                      const perQuote = line.source === 'devis';
+                      const inCatalog = !perQuote && isInCatalog(line.name);
                       const key = catalogKey(line.name);
                       const isEditing = editingKey === key;
                       const isSaving = savingKey === key;
@@ -311,7 +275,10 @@ export default function FinanceSheet({ open, onClose, quoteId }: Props) {
                               {hasCost ? formatCurrency(line.cost) : '+ ajouter'}
                             </button>
                           ) : hasCost ? (
-                            <span className="text-right tabular-nums text-gray-900">{formatCurrency(line.cost)}</span>
+                            <span
+                              title={perQuote ? `${formatCurrency(line.unitCost!)} × ${line.quantity}, coût propre à ce devis (modifiable dans le WeboWord, panneau Marge)` : undefined}
+                              className="text-right tabular-nums text-gray-900"
+                            >{formatCurrency(line.cost)}{perQuote && <span className="block text-[11px] text-gray-500">ce devis</span>}</span>
                           ) : (
                             <span title="Cette ligne n’est pas dans votre catalogue : créez-la d’abord pour pouvoir saisir un coût" className="text-right tabular-nums text-gray-300 italic">–</span>
                           )}
