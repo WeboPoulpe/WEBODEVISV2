@@ -39,13 +39,15 @@ export default function FinanceSheet({ open, onClose, quoteId }: Props) {
   const [editValue, setEditValue] = useState<string>('');
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [extraCosts, setExtraCosts] = useState<ExtraCost[]>([]);
+  // Coût du personnel saisi pour ce devis dans le WeboWord (panneau Marge) : il remplace celui des extras.
+  const [staffOverride, setStaffOverride] = useState<string | number | null>(null);
   const [staff, setStaff] = useState<Staff>(NO_STAFF);
 
   useEffect(() => {
     if (!open || !quoteId) return;
     setLoading(true);
     const sb = createClient();
-    sb.from('quotes').select('services, vat_rate, extra_costs, guest_count, guest_count_adults, guest_count_children').eq('id', quoteId).single()
+    sb.from('quotes').select('services, vat_rate, extra_costs, staff_cost_override, guest_count, guest_count_adults, guest_count_children').eq('id', quoteId).single()
       .then(async ({ data }) => {
         if (!data) { setLoading(false); return; }
         // Devis à formules : la marge de la formule retenue (à défaut, de la première). Colonnes lues à part :
@@ -60,6 +62,7 @@ export default function FinanceSheet({ open, onClose, quoteId }: Props) {
         setVatRate(data.vat_rate ?? 20);
         setGuests(resolveGuestSplit(data.guest_count, data.guest_count_adults, data.guest_count_children));
         setExtraCosts(parseExtraCosts(data.extra_costs));
+        setStaffOverride((data.staff_cost_override as string | number | null) ?? null);
 
         const [catalogue, staffSummary] = await Promise.all([loadCatalogCosts(sb), loadStaffSummary(sb, quoteId)]);
         setCostMap(catalogue.costs);
@@ -110,7 +113,7 @@ export default function FinanceSheet({ open, onClose, quoteId }: Props) {
 
   // Options comprises, comme dans le détail des lignes ci-dessous.
   const result = quoteCost({
-    services, catalog, extraCosts, staffCost: staff.cost,
+    services, catalog, extraCosts, staffCost: staff.cost, staffCostOverride: staffOverride,
     adults: guests.adults, children: guests.children, includeOptions: true,
   });
   const ca_ht = result.revenueHT;
@@ -123,9 +126,11 @@ export default function FinanceSheet({ open, onClose, quoteId }: Props) {
   const posts: { label: string; amount: number; hint?: string }[] = [
     { label: 'Prestations (matières premières)', amount: result.materialCost },
     { label: 'Frais annexes', amount: result.extraCost },
-    ...(staff.available ? [{
+    ...(staff.available || result.staffOverridden ? [{
       label: 'Personnel (extras)', amount: result.staffCost,
-      hint: staff.missions === 0
+      hint: result.staffOverridden
+        ? `Montant saisi pour ce devis (panneau Marge du WeboWord)${staff.available && staff.missions > 0 ? `, au lieu de ${formatCurrency(staff.cost)} d’après les extras` : ''}`
+        : staff.missions === 0
         ? 'Aucun extra sur cet événement'
         : [
           staff.pending > 0 ? `dont ${staff.pending} pas encore confirmé${staff.pending > 1 ? 's' : ''}` : '',

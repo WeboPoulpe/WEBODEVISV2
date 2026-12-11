@@ -26,6 +26,9 @@ interface Props {
   /** Frais annexes du devis, tenus par le panneau parent et enregistrés avec « Appliquer ». */
   extraCosts: ExtraCost[];
   onExtraCostsChange: (update: (prev: ExtraCost[]) => ExtraCost[]) => void;
+  /** Coût du personnel saisi pour ce devis (null : celui des heures des extras). */
+  staffCostOverride: number | null;
+  onStaffCostOverrideChange: (value: number | null) => void;
   adults: number;
   children: number;
 }
@@ -39,7 +42,7 @@ const parseAmount = (v: string): number | null => {
 };
 const asInput = (n: number | null | undefined) => (n == null ? '' : String(n).replace('.', ','));
 
-export default function MarginPanel({ quoteId, services, onServicesChange, formulas, chosenFormulaId, extraCosts, onExtraCostsChange, adults, children }: Props) {
+export default function MarginPanel({ quoteId, services, onServicesChange, formulas, chosenFormulaId, extraCosts, onExtraCostsChange, staffCostOverride, onStaffCostOverrideChange, adults, children }: Props) {
   const [loading, setLoading] = useState(true);
   const [catalog, setCatalog] = useState<Map<string, number>>(new Map());
   const [staff, setStaff] = useState<StaffSummary>(NO_STAFF);
@@ -71,7 +74,7 @@ export default function MarginPanel({ quoteId, services, onServicesChange, formu
   }, [services, formulas, chosenFormulaId]);
 
   const result = quoteCost({
-    services: rows.map((r) => r.svc), catalog, extraCosts, staffCost: staff.cost,
+    services: rows.map((r) => r.svc), catalog, extraCosts, staffCost: staff.cost, staffCostOverride,
     adults, children, includeOptions: true,
   });
   const m = result.margin;
@@ -129,9 +132,7 @@ export default function MarginPanel({ quoteId, services, onServicesChange, formu
       <ul className="text-sm border border-gray-200 rounded-xl divide-y divide-gray-100">
         <li className="flex justify-between px-3 py-2"><span className="text-gray-700">Prestations (matières premières)</span><span className="tabular-nums">{formatCurrency(result.materialCost)}</span></li>
         <li className="flex justify-between px-3 py-2"><span className="text-gray-700">Frais annexes</span><span className="tabular-nums">{formatCurrency(result.extraCost)}</span></li>
-        {staff.available && (
-          <li className="flex justify-between px-3 py-2"><span className="text-gray-700">Personnel (extras)</span><span className="tabular-nums">{formatCurrency(result.staffCost)}</span></li>
-        )}
+        <li className="flex justify-between px-3 py-2"><span className="text-gray-700">Personnel</span><span className="tabular-nums">{formatCurrency(result.staffCost)}</span></li>
       </ul>
 
       {/* Détail par prestation, modifiable pour ce devis */}
@@ -221,9 +222,63 @@ export default function MarginPanel({ quoteId, services, onServicesChange, formu
       </div>
 
       <ExtraCostsEditor value={extraCosts} onChange={onExtraCostsChange} />
-      {staff.available && (
-        <p className="text-sm text-gray-500 -mt-2">Le personnel est compté d’après les heures des extras, dans l’onglet Extras de l’événement.</p>
-      )}
+
+      {/* Personnel : calculé d'après les extras, ou saisi pour ce devis */}
+      <div>
+        <h3 className="text-sm font-semibold text-gray-900 mb-2">Personnel</h3>
+        <div className="flex items-center gap-2">
+          <div className="flex-1 min-w-0 text-sm">
+            {result.staffOverridden ? (
+              <p className="text-gray-800">Saisi pour ce devis{staff.available && staff.missions > 0 && <span className="text-gray-500"> (extras : {formatCurrency(staff.cost)})</span>}</p>
+            ) : (
+              <p className="text-gray-800">
+                {staff.available && staff.missions > 0
+                  ? `D’après ${staff.missions} extra${staff.missions > 1 ? 's' : ''} de l’événement`
+                  : 'Aucun extra sur cet événement'}
+              </p>
+            )}
+            {!result.staffOverridden && staff.available && (staff.pending > 0 || staff.incomplete > 0) && (
+              <p className="text-xs text-gray-500">
+                {[staff.pending > 0 ? `dont ${staff.pending} pas encore confirmé${staff.pending > 1 ? 's' : ''}` : '',
+                  staff.incomplete > 0 ? `${staff.incomplete} sans heures ni taux, non compté${staff.incomplete > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ')}
+              </p>
+            )}
+          </div>
+          <input
+            inputMode="decimal"
+            value={drafts.staff ?? asInput(result.staffOverridden ? staffCostOverride : (staff.cost || null))}
+            onChange={(e) => setDrafts((d) => ({ ...d, staff: e.target.value }))}
+            onBlur={() => {
+              const raw = drafts.staff;
+              setDrafts((d) => { const next = { ...d }; delete next.staff; return next; });
+              if (raw === undefined) return;
+              const value = parseAmount(raw);
+              if (Number.isNaN(value)) return;
+              // Vidé, ou ramené au montant des extras : le calcul d'après les extras reprend.
+              onStaffCostOverrideChange(value == null || (!result.staffOverridden && value === staff.cost) ? null : value);
+            }}
+            onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+            placeholder="0,00"
+            aria-label="Coût du personnel HT, pour ce devis"
+            className={`w-28 text-right text-sm tabular-nums px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary ${result.staffOverridden ? 'border-primary/40 bg-primary-50/40' : 'border-gray-200'}`}
+          />
+          {result.staffOverridden ? (
+            <button
+              type="button"
+              onClick={() => onStaffCostOverrideChange(null)}
+              title={`Revenir au coût d’après les extras (${formatCurrency(staff.cost)})`}
+              aria-label="Revenir au coût du personnel d’après les extras"
+              className="p-2 rounded text-gray-400 hover:text-primary hover:bg-primary-50"
+            >
+              <RotateCcw className="h-4 w-4" />
+            </button>
+          ) : <span className="w-8" aria-hidden />}
+        </div>
+        <p className="text-sm text-gray-500 mt-2">
+          Le montant saisi ici ne compte que dans la marge de ce devis : les heures des extras et la paie ne changent pas.
+          Videz le champ pour revenir au calcul d’après les extras.
+        </p>
+      </div>
     </div>
   );
 }

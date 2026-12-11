@@ -34,7 +34,7 @@ interface QuoteRow {
   guest_count: number | null; guest_count_adults: number | null; guest_count_children: number | null;
   status: string; total_amount: string | null; vat_rate: string | null; services: unknown;
   created_day: string; sent_day: string | null;
-  checklist: unknown; event_materials: unknown; event_material_checks: unknown; extra_costs: unknown;
+  checklist: unknown; event_materials: unknown; event_material_checks: unknown; extra_costs: unknown; staff_cost_override: string | null;
   /** Formules du devis : seule la formule retenue compte (voir lib/quoteFormulas.ts). */
   formulas: unknown; chosen_formula_id: string | null;
 }
@@ -93,7 +93,7 @@ export async function getDashboard(clientToday?: string): Promise<DashboardData 
       select q.id, q.client_name, q.internal_name, q.event_type, q.event_date::text as event_date, q.guest_count,
         q.guest_count_adults, q.guest_count_children, q.status, q.total_amount::text, q.vat_rate::text, ${lightServices('q.services')} as services,
         ${paris(sql`q.created_at`)} as created_day, ${paris(sql`q.sent_at`)} as sent_day,
-        q.checklist, q.event_materials, q.event_material_checks, q.extra_costs, ${await formulaSql('q')}
+        q.checklist, q.event_materials, q.event_material_checks, q.extra_costs, q.staff_cost_override::text as staff_cost_override, ${await formulaSql('q')}
       from public.quotes q
       where ${access} and (
         (q.status in (${list(PENDING_STATUSES)}) and q.event_date >= ${today}::date)
@@ -354,6 +354,7 @@ export async function getDashboard(clientToday?: string): Promise<DashboardData 
     const { adults, children } = resolveGuestSplit(q.guest_count, q.guest_count_adults, q.guest_count_children);
     const c = quoteCost({
       services: quoteLines(q), catalog, extraCosts: q.extra_costs,
+      staffCostOverride: q.staff_cost_override,
       staffCost: staffCost(staffOf.get(q.id) ?? []), adults, children,
     });
     return { revenueHT: htOf(q), totalCost: c.totalCost, hasCost: c.hasCost };

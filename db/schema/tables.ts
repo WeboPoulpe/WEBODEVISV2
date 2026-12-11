@@ -173,6 +173,8 @@ export const quotes = pgTable("quotes", {
 	photos_page_config: jsonb(),
 	prospect_id: text(),
 	extra_costs: jsonb().default([]),
+	// Coût du personnel saisi pour ce devis : remplace dans la marge celui des heures des extras (migration 0062).
+	staff_cost_override: numeric({ precision: 10, scale: 2 }),
 	client_siret: text(),
 	recipient_contact_email: text(),
 	recipient_contact_phone: text(),

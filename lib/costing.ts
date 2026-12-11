@@ -255,6 +255,8 @@ export interface QuoteCost {
   materialCost: number;
   extraCost: number;
   staffCost: number;
+  /** Le coût du personnel est celui saisi pour ce devis, pas celui des heures des extras. */
+  staffOverridden: boolean;
   totalCost: number;
   margin: Margin;
   /** Au moins un coût est connu (matière, frais annexes ou personnel). */
@@ -273,6 +275,8 @@ export function quoteCost(input: {
   catalog: ReadonlyMap<string, number>;
   extraCosts?: unknown;
   staffCost?: number;
+  /** Coût du personnel saisi pour ce devis (colonne staff_cost_override) : remplace staffCost quand il est renseigné. */
+  staffCostOverride?: number | string | null;
   adults?: number;
   children?: number;
   includeOptions?: boolean;
@@ -300,10 +304,12 @@ export function quoteCost(input: {
   const revenueHT = cents(lines.reduce((s, l) => s + l.sale, 0));
   const materialCost = cents(lines.reduce((s, l) => s + l.cost, 0));
   const extraCost = extraCostsTotal(input.extraCosts);
-  const staff = cents(input.staffCost ?? 0);
+  const staffOverridden = input.staffCostOverride != null && input.staffCostOverride !== ''
+    && Number.isFinite(Number(input.staffCostOverride));
+  const staff = cents(staffOverridden ? Math.max(0, num(input.staffCostOverride)) : input.staffCost ?? 0);
   const totalCost = cents(materialCost + extraCost + staff);
   return {
-    lines, revenueHT, materialCost, extraCost, staffCost: staff, totalCost,
+    lines, revenueHT, materialCost, extraCost, staffCost: staff, staffOverridden, totalCost,
     margin: margin(revenueHT, totalCost),
     hasCost: totalCost > 0,
   };

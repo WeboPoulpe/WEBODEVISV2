@@ -99,6 +99,12 @@ describe('marge d’un devis', () => {
     expect(q.materialCost).toBe(620);
   });
 
+  it('un coût du personnel saisi pour ce devis remplace celui des extras', () => {
+    expect(quoteCost({ services, catalog, staffCost: 300, staffCostOverride: '450.5' })).toMatchObject({ staffCost: 450.5, staffOverridden: true });
+    expect(quoteCost({ services, catalog, staffCost: 300, staffCostOverride: 0 })).toMatchObject({ staffCost: 0, staffOverridden: true });
+    expect(quoteCost({ services, catalog, staffCost: 300, staffCostOverride: null })).toMatchObject({ staffCost: 300, staffOverridden: false });
+  });
+
   it('les options comptent sur demande', () => {
     expect(quoteCost({ services, catalog, includeOptions: true }).revenueHT).toBe(3050);
   });
